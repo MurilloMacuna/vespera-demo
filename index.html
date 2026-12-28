@@ -3528,6 +3528,80 @@ button.tier {
   }
 }
 
+/* Exploração e Ondas de monstros (base; polimento visual depois) */
+.explore-options .explore-option strong,
+.waves-starts .waves-start strong {
+  font-size: 1.05em;
+}
+.waves-starts {
+  margin-block: 8px 14px;
+}
+.waves-start.is-last {
+  border-color: #daba7c;
+  background: linear-gradient(#f9dfa8, #cc9f63);
+  outline: 1px solid #735334;
+  outline-offset: -4px;
+}
+.waves-start.is-last strong,
+.waves-start.is-last b,
+.waves-start.is-last .icon {
+  color: #241c1e;
+}
+.waves-start.is-last small {
+  color: #4a3826;
+}
+.waves-start.is-last:hover {
+  filter: brightness(1.09);
+}
+.waves-start.is-saved {
+  border-color: #daba7c99;
+  background: #b8955521;
+}
+/* Aba Personagem: aviso de "em breve" com o retrato do herói. */
+.hero-soon {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 14px 10px 6px;
+  text-align: center;
+}
+.hero-portrait {
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  padding: 3px;
+  background: linear-gradient(154deg, #a27745, #ffdf96 32%, #77512f 58%, #e9c789);
+  box-shadow:
+    0 0 0 2px #151423,
+    0 0 0 3px #dfbd79,
+    0 3px 18px #040a19;
+}
+.hero-portrait img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid #141320;
+  filter: grayscale(0.35) brightness(0.8);
+}
+.hero-tag {
+  margin-top: -18px;
+  position: relative;
+  padding: 3px 12px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #241c1e;
+  background: linear-gradient(#f9dfa8, #cc9f63);
+  border: 1px solid #735334;
+  border-radius: 2px;
+}
+.hero-soon p {
+  max-width: 34ch;
+  color: var(--muted);
+  font-size: 14px;
+}
+
 </style>
   
   
@@ -3579,7 +3653,7 @@ button.tier {
     <div class="destination">
       <div class="eyebrow"><span></span>Distrito I<span></span></div>
       <h1>Porto de Véspera</h1>
-      <button class="explore" data-go="expeditions" aria-label="Explorar expedições">
+      <button class="explore" data-go="exploration" aria-label="Explorar">
         <svg class="plate" viewBox="0 0 312 68" preserveAspectRatio="none" fill="none" aria-hidden="true">
           <defs>
             <linearGradient id="brass" x2="0" y2="1"><stop stop-color="#fff1be"/><stop offset=".4" stop-color="#efd299"/><stop offset="1" stop-color="#c09456"/></linearGradient>
@@ -3654,6 +3728,14 @@ const art = {
   moon: '<path fill="currentColor" d="M28 3A21 21 0 1 0 45 29 17 17 0 0 1 28 3Zm8 3 2 7 6 2-6 2-2 7-2-7-6-2 6-2Z"/>',
   key: '<path d="M22 27 6 43m3-3 5 5m0-10 5 5"/><circle cx="30" cy="18" r="12"/><path fill="currentColor" d="m30 10 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/>',
   star: '<path fill="currentColor" d="m24 1 4 18 15 5-15 5-4 18-4-18-15-5 15-5z"/>',
+  // Ondas de monstros: duas lâminas cruzadas.
+  swords:
+    '<path d="m5 5 8 3 21 21-5 5L8 13Zm38 0-8 3-21 21 5 5 21-21ZM26 37l11-11m-15 11L11 26m23 8 7 7m-27-7-7 7"/><circle cx="42.5" cy="42.5" r="2.5" fill="currentColor"/><circle cx="5.5" cy="42.5" r="2.5" fill="currentColor"/>',
+  // Ponto salvo: coroa do chefe derrotado.
+  crown:
+    '<path d="m7 35-3-21 11 9 9-15 9 15 11-9-3 21ZM8 42h32"/><circle cx="4" cy="14" r="2.5" fill="currentColor"/><circle cx="24" cy="7" r="2.5" fill="currentColor"/><circle cx="44" cy="14" r="2.5" fill="currentColor"/><path fill="currentColor" d="m24 24 3 4-3 4-3-4Z"/>',
+  // Começo da partida: bandeira fincada.
+  flag: '<path d="M12 44V5m0 3h25l-6 8 6 8H12M6 44h12"/>',
 };
 function icon(id) {
   return `<svg class="icon i-${id}" viewBox="0 0 48 48" fill="none" stroke="none" aria-hidden="true">
@@ -4783,12 +4865,16 @@ const Economy = (() => {
     s.trip = null;
     return it;
   }
-  function award(s, { wave, gold, path, drops }, now = Date.now()) {
+  // wave = última onda concluída; first = onda em que a partida começou.
+  // Só as ondas vencidas nesta partida contam para a digestão. A Unicidade exige 20 ondas
+  // seguidas desde a onda 1 (refazer só a onda 20 a partir de um ponto salvo não conta).
+  function award(s, { wave, first = 1, gold, path, drops }, now = Date.now()) {
+    const won = Math.max(0, wave - (first - 1));
     s.best = Math.max(s.best, wave);
     s.cash += gold;
-    cut(s, wave * 2, now, path);
+    cut(s, won * 2, now, path);
     for (let k = 0; k < drops; k++) add(s, recipes[path][Math.max(1, target(s, path))][k % 2].id);
-    if (wave >= 20) add(s, recipes[path][0][1].id);
+    if (first === 1 && wave >= 20) add(s, recipes[path][0][1].id);
   }
   return {
     hours,
@@ -4878,15 +4964,22 @@ const Battle = (() => {
       ],
     ],
   ];
-  function create() {
+  // first: onda em que a partida começa (Ondas de monstros). A rede usa sempre a 1.
+  function create(first = 1) {
+    first = Number.isSafeInteger(first) && first > 1 ? first : 1;
+    // Começando na onda N, o jogador recebe antes os aprimoramentos das ondas 4, 8, … puladas.
+    const pending = Math.floor((first - 1) / 4);
     return {
+      first,
+      pending,
+      prep: pending,
       players: [],
       foes: [],
       shots: [],
       rings: [],
       phase: 'lobby',
-      wave: 0,
-      cleared: 0,
+      wave: first - 1,
+      cleared: first - 1,
       left: 0,
       spawn: 0,
       time: 0,
@@ -4930,8 +5023,21 @@ const Battle = (() => {
     w.players.push(p);
     return p;
   }
-  function start(w) {
+  // Três aprimoramentos sorteados, sem repetir.
+  function offer(w, rng) {
+    const pool = upgrades.slice();
+    w.visitor = -1;
+    w.choices = Array.from({ length: 3 }, () => pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+    for (const p of w.players) p.chosen = false;
+  }
+  function start(w, rng = Math.random) {
     if (!w.players.length || !['lobby', 'choice', 'break'].includes(w.phase)) return false;
+    // Preparação: escolhas pendentes antes da primeira onda (só em partida que começa na onda N).
+    if (w.phase === 'lobby' && w.pending > 0) {
+      w.phase = 'choice';
+      offer(w, rng);
+      return true;
+    }
     w.wave++;
     w.phase = 'fight';
     w.left = Math.ceil((4 + w.wave * 0.63) * (1 + 0.62 * (w.players.length - 1)));
@@ -4950,6 +5056,7 @@ const Battle = (() => {
   }
   function makeFoe(w, rng) {
     const n = w.wave,
+      // Chefe nas ondas múltiplas de 5 (e, portanto, em toda onda múltipla de 10).
       chief = w.left === 1 && n % 5 === 0,
       swift = !chief && n >= 3 && rng() < 0.3;
     const a = 2 * Math.PI * rng(),
@@ -4986,26 +5093,22 @@ const Battle = (() => {
       w.phase = 'choice';
       w.visitor = w.wave % 20 === 0 && rng() < 0.8 ? Math.floor(rng() * visitors.length) : -1;
       if (w.visitor >= 0) w.choices = visitors[w.visitor][1];
-      else {
-        const pool = upgrades.slice();
-        w.choices = Array.from(
-          { length: 3 },
-          () => pool.splice(Math.floor(rng() * pool.length), 1)[0],
-        );
-      }
+      else offer(w, rng);
     } else {
       w.phase = 'break';
       w.rest = 0.85;
     }
   }
-  function select(w, p, i) {
+  function select(w, p, i, rng = Math.random) {
     if (w.phase !== 'choice' || !Number.isInteger(i) || !w.choices[i] || p.chosen) return false;
     p.chosen = true;
     const effect = w.choices[i][2];
     for (const [key, val] of Object.entries(effect)) p.stats[key] = (p.stats[key] || 0) + val;
     p.max += effect.hp || 0;
     p.hp = Math.min(p.max, p.hp + (effect.care || 0));
-    if (w.players.every((h) => h.chosen)) start(w);
+    if (!w.players.every((h) => h.chosen)) return true;
+    if (w.pending > 0 && --w.pending > 0) offer(w, rng);
+    else start(w, rng);
     return true;
   }
   function impact(w, p, e, damage, rng) {
@@ -5146,8 +5249,16 @@ const Battle = (() => {
     if (!w.players.some((p) => p.hp > 0)) w.phase = 'end';
     else if (!w.left && !w.foes.length) finishWave(w, rng);
   }
-  const result = (w, p) => ({ wave: w.cleared, gold: p.gold, drops: p.drops, path: p.path });
-  return { arts, technique, create, join, start, select, step, visitors, result, size };
+  // Ondas vencidas nesta partida (as puladas ao começar na onda N não contam).
+  const won = (w) => Math.max(0, w.cleared - ((w.first || 1) - 1));
+  const result = (w, p) => ({
+    wave: w.cleared,
+    first: w.first || 1,
+    gold: p.gold,
+    drops: p.drops,
+    path: p.path,
+  });
+  return { arts, technique, create, join, start, select, step, visitors, result, won, size };
 })();
 if (typeof module !== 'undefined') module.exports = Battle;
 
@@ -5457,6 +5568,8 @@ const Game = (() => {
       trip: null,
       bonus: 0,
       best: 0,
+      waveSave: 0,
+      waveLast: 0,
       club: '',
       clubs: [],
       quizSeen: [],
@@ -5478,6 +5591,8 @@ const Game = (() => {
     if (raw.version === 3) {
       for (const key of ['cash', 'bonus', 'best', 'started', 'throne'])
         if (count(raw[key], Number.MAX_SAFE_INTEGER)) out[key] = raw[key];
+      if (count(raw.waveSave, 1e6) && raw.waveSave % 10 === 0) out.waveSave = raw.waveSave;
+      if (count(raw.waveLast, 1e6)) out.waveLast = raw.waveLast;
       for (const p of data.paths) {
         const c = raw.progress?.[p.i];
         if (count(c?.rank, 9) && count(c.until, Number.MAX_SAFE_INTEGER))
@@ -5556,6 +5671,24 @@ const Game = (() => {
     s.daily = newDay(now);
     return true;
   };
+  // Ondas de monstros: grava o progresso de uma partida solo (no meio e no fim; pode repetir).
+  // cleared = última onda concluída; first = onda em que a partida começou;
+  // waves = partida aberta pela tela de Ondas (a Sobrevivência do Menu não mexe na "última").
+  // O ponto salvo só muda quando uma onda 10·k é concluída nesta partida (chefe morto).
+  // A "última concluída" só muda se a partida venceu ao menos uma onda (senão o botão regrediria).
+  function recordWaves(s, cleared, first = 1, waves = true) {
+    if (!Number.isSafeInteger(cleared) || cleared < 0) return false;
+    if (!Number.isSafeInteger(first) || first < 1) first = 1;
+    if (waves && cleared >= first) s.waveLast = cleared;
+    const boss = Math.floor(cleared / 10) * 10;
+    if (boss >= first) s.waveSave = Math.max(s.waveSave || 0, boss);
+    return true;
+  }
+  // Botões de início, de cima para baixo: última concluída, ponto salvo (10·k + 1), onda 1.
+  function waveStarts(s) {
+    const list = [s.waveLast || 0, s.waveSave ? s.waveSave + 1 : 0, 1];
+    return list.filter((n, i) => n > 0 && list.indexOf(n) === i);
+  }
   function tasks(s) {
     return [
       ['paths', 'Consultar meu caminho', Number(s.daily.path), 1, 'paths'],
@@ -5595,6 +5728,8 @@ const Game = (() => {
     midnight,
     timeLeft,
     playerName,
+    recordWaves,
+    waveStarts,
   };
 })();
 if (typeof module !== 'undefined') module.exports = Game;
@@ -6634,6 +6769,26 @@ function expedition() {
     body + (page.feedback ? banner('check', page.feedback) : ''),
   );
 }
+// Janela do botão Explorar da cidade: abas Exploração | Personagem.
+function exploration() {
+  const tab = page.tab || 'explore';
+  let body = tabs(
+    [
+      ['explore', 'Exploração'],
+      ['hero', 'Personagem'],
+    ],
+    tab,
+  );
+  if (tab === 'hero')
+    body +=
+      `<div class="hero-soon"><span class="hero-portrait"><img src="${portraitSrc}" alt=""></span><b class="hero-tag">Em breve</b><h3>Ficha de exploração</h3><p>Equipamentos e atributos do personagem para as expedições e ondas ainda estão em preparo.</p></div>` +
+      banner('profile', 'Por enquanto, use Minha conta no Menu para ver seu personagem.');
+  else
+    body +=
+      `<div class="rows explore-options">${button(row('compass', 'Expedições', 'Viagens e estaleiro do cais'), 'expeditions', 'row explore-option')}${button(row('swords', 'Ondas de monstros', state.waveSave ? 'Ponto salvo · onda ' + (state.waveSave + 1) : 'Cerco da Névoa a partir de uma onda'), 'waves', 'row explore-option')}</div>` +
+      banner('compass', 'Escolha para onde partir. As viagens continuam com o jogo fechado.');
+  layout('Porto de Véspera', 'Exploração', body);
+}
 function wheel() {
   const s = state.daily.spin,
     sec = !!(s?.pending || s?.roll !== undefined);
@@ -6771,6 +6926,12 @@ function portView() {
       break;
     case 'battle':
       battleMenu();
+      break;
+    case 'exploration':
+      exploration();
+      break;
+    case 'waves':
+      wavesMenu();
       break;
     case 'arena':
       arenaView();
@@ -7183,7 +7344,49 @@ function battleMenu() {
         'star',
         'Aprimoramento a cada 4 ondas. A cada 20, há 80% de chance de receber um visitante com três ofertas.',
       ) +
-      '<small>Ondas vencidas dão libras e descontam 2 min de digestão cada. Ao concluir 20, receba também a Unicidade do caminho.</small>',
+      '<small>Ondas vencidas dão libras e descontam 2 min de digestão cada. Ao concluir 20 ondas seguidas desde a onda 1, receba também a Unicidade do caminho.</small>',
+  );
+}
+// Exploração → Ondas de monstros: partida solo que pode começar numa onda salva.
+function wavesMenu() {
+  const p = active(),
+    art = Battle.arts[Battle.technique[p.i]],
+    starts = Game.waveStarts(state);
+  const label = (n) =>
+    n === 1
+      ? 'Do começo'
+      : n === state.waveSave + 1
+        ? 'Ponto salvo · chefe da onda ' + state.waveSave
+        : 'Última onda concluída';
+  layout(
+    'Exploração',
+    'Ondas de monstros',
+    `<div class="war-banner"><b>Recorde · ${state.best} ondas</b><h3>${p.title}</h3><span>${trait(p)}</span></div>` +
+      sel(
+        'technique',
+        [
+          [0, 'Pulso · 6 s'],
+          [1, art[0] + ' · 9 s'],
+        ],
+        0,
+        'Habilidade ativa',
+      ) +
+      '<small id="tech-note">Explosão circular contra inimigos próximos.</small>' +
+      '<div class="caption">Começar na onda</div>' +
+      `<div class="rows waves-starts">${starts
+        .map((n) => {
+          // Três tipos: última concluída (destaque), ponto salvo (chefe) e começo (neutro).
+          const kind = n === 1 ? 'first' : n === state.waveSave + 1 ? 'saved' : 'last';
+          const symbol = { first: 'flag', saved: 'crown', last: 'swords' }[kind];
+          const tail = kind === 'last' ? '<b>Continuar</b>' : '<b>Iniciar</b>';
+          return action(row(symbol, 'Onda ' + n, label(n), tail), 'waves', 'row waves-start is-' + kind, n);
+        })
+        .join('')}</div>` +
+      banner(
+        'seal',
+        'Toda onda múltipla de 10 tem um chefe. Derrote-o para salvar a próxima onda como ponto de partida.',
+      ) +
+      '<small>Só as ondas vencidas nesta partida dão libras e descontam 2 min de digestão cada. A Unicidade vem ao concluir 20 ondas seguidas desde a onda 1. Ao começar na onda N, você escolhe antes os aprimoramentos das ondas puladas.</small>',
   );
 }
 document.addEventListener('change', (e) => {
@@ -7194,7 +7397,8 @@ document.addEventListener('change', (e) => {
         : 'Explosão circular contra inimigos próximos.';
 });
 let stage = null;
-async function startSession(network) {
+// waves = partida aberta pela tela Ondas de monstros (grava a "última concluída").
+async function startSession(network, first = 1, waves = false) {
   const view = page;
   let world, me, token, code;
   const special = $('#technique').value === '1';
@@ -7215,7 +7419,7 @@ async function startSession(network) {
       return;
     }
   } else {
-    world = Battle.create();
+    world = Battle.create(first);
     me = 1;
     Battle.join(world, me, state.name, state.path, special);
     Battle.start(world);
@@ -7230,12 +7434,14 @@ async function startSession(network) {
     stamp: performance.now(),
     paid: false,
     network,
+    waves: !network && waves,
+    recorded: world.cleared,
   };
   navigate('arena');
 }
 function arenaView() {
   layout(
-    stage.network ? 'Sala ' + stage.code : 'Sobrevivência',
+    stage.network ? 'Sala ' + stage.code : stage.waves ? 'Ondas de monstros' : 'Sobrevivência',
     'Cerco da Névoa',
     '<div id="score" aria-live="off"></div><div id="vital"><i></i></div><div class="field"><canvas width="720" height="720" id="arena" aria-label="Arena de combate. Arraste para se mover."></canvas><div id="veil" hidden></div></div><div class="pad">' +
       action('Pulso', 'pulse', 'primary') +
@@ -7246,16 +7452,41 @@ function arenaView() {
 function meOf(s) {
   return s.world.players.find((p) => p.id === s.me);
 }
-function settle(s) {
+// leaving = a página está fechando: o aviso de saída da sala usa keepalive para não ser cortado.
+function settle(s, leaving = false) {
   if (!s || s.paid) return;
   s.paid = true;
-  if (s.network) request('leave', { code: s.code, token: s.token }).catch(() => {});
+  if (s.network && leaving)
+    fetch('/api', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ act: 'leave', name: state.name, code: s.code, token: s.token }),
+      keepalive: true,
+    }).catch(() => {});
+  else if (s.network) request('leave', { code: s.code, token: s.token }).catch(() => {});
   const who = meOf(s);
-  if (who && s.world.cleared > 0) {
+  if (!s.network) recordStage(s);
+  if (who && Battle.won(s.world) > 0) {
     E.award(state, Battle.result(s.world, who));
     save();
   }
 }
+// Grava ponto salvo / última onda de uma partida solo. Idempotente: roda a cada onda
+// concluída (fechar o app no meio não perde o progresso) e de novo no settle.
+// As recompensas continuam só no settle, uma vez (s.paid).
+function recordStage(s) {
+  s.recorded = s.world.cleared;
+  Game.recordWaves(state, s.world.cleared, s.world.first || 1, !!s.waves);
+  save();
+}
+// Fechar/recarregar a página no meio da partida: encerra e paga uma única vez (settle usa s.paid).
+// Se a página voltar do cache, a partida aparece encerrada em vez de seguir sem pagar.
+window.addEventListener('pagehide', () => {
+  if (!stage || stage.paid) return;
+  stage.paused = false;
+  stage.world.phase = 'end';
+  settle(stage, true);
+});
 function leaveStage() {
   if (!stage) return;
   const s = stage;
@@ -7305,6 +7536,7 @@ function mountStage() {
         Battle.step(s.world, Math.min(left, 1 / 40));
         left -= 1 / 40;
       }
+      if (s.world.cleared !== s.recorded && !s.paid) recordStage(s);
     }
     paint(s);
     s.frame = requestAnimationFrame(loop);
@@ -7390,7 +7622,9 @@ function paint(s) {
     p = meOf(s),
     phase = s.paused ? 'paused' : w.phase;
   if (!p || !$('#veil')) return;
-  const mode = [phase, w.wave, w.players.map((h) => h.id).join(','), p.chosen].join('/');
+  const mode = [phase, w.wave, w.players.map((h) => h.id).join(','), p.chosen, w.pending].join(
+    '/',
+  );
   if (mode !== s.mode) {
     s.mode = mode;
     s.canvas.closest('.field').dataset.phase = phase;
@@ -7411,9 +7645,11 @@ function paint(s) {
     if (phase === 'choice')
       msg = p.chosen
         ? '<h3>Esperando a equipe…</h3>'
-        : '<small>Onda ' +
-          w.wave +
-          ' vencida</small><h3>' +
+        : '<small>' +
+          (w.pending > 0
+            ? 'Preparação · escolha ' + (w.prep - w.pending + 1) + ' de ' + w.prep
+            : 'Onda ' + w.wave + ' vencida') +
+          '</small><h3>' +
           (w.visitor < 0 ? 'Aprimoramento' : Battle.visitors[w.visitor][0]) +
           '</h3>' +
           w.choices
@@ -7428,21 +7664,26 @@ function paint(s) {
         action('Encerrar e receber', 'end');
     if (phase === 'end') {
       settle(s);
+      const won = Battle.won(w),
+        first = w.first || 1;
       msg =
         '<h3>' +
         (s.lost ? 'Conexão encerrada' : 'Fim do cerco') +
         '</h3><div>' +
-        w.cleared +
+        (first > 1 ? 'Início na onda ' + first + ' · ' : '') +
+        won +
         ' ondas vencidas · ' +
         pound(p.gold) +
         '</div><small>' +
         p.drops +
         ' ingrediente(s) · até −' +
-        w.cleared * 2 +
+        won * 2 +
         ' min de digestão' +
-        (w.cleared >= 20 ? ' · +1 Unicidade' : '') +
+        (first === 1 && w.cleared >= 20 ? ' · +1 Unicidade' : '') +
         '</small>' +
-        action('Voltar ao porto', 'close', 'primary');
+        (s.waves
+          ? action('Voltar às ondas', 'wavesBack', 'primary')
+          : action('Voltar ao porto', 'close', 'primary'));
     }
     $('#veil').hidden = !msg;
     $('#veil').innerHTML = msg;
@@ -7454,7 +7695,7 @@ function paint(s) {
   }
   const hp = Math.ceil(p.hp);
   $('#score').textContent =
-    'Onda ' + w.wave + '   ·   ' + hp + ' PV   ·   ' + w.kills + ' abates   ·   ' + pound(p.gold);
+    (w.pending > 0 ? 'Preparação · onda ' + (w.wave + 1) : 'Onda ' + w.wave) + '   ·   ' + hp + ' PV   ·   ' + w.kills + ' abates   ·   ' + pound(p.gold);
   $('#vital i').style.width = (100 * hp) / p.max + '%';
   const pulse = $('[data-act=pulse]');
   pulse.disabled = phase !== 'fight' || p.pulse > 0 || p.hp <= 0;
@@ -7586,6 +7827,16 @@ function extraAction(a, arg) {
       return startSession(true);
     case 'solo':
       return startSession(false);
+    case 'waves':
+      return startSession(false, Math.max(1, Math.floor(+arg) || 1), true);
+    case 'wavesBack':
+      // Fim de partida vinda de Ondas: volta à tela de Ondas (botões atualizados);
+      // o "voltar" dela leva à Exploração.
+      leaveStage();
+      historyStack.length = 0;
+      historyStack.push({ id: 'exploration', arg: '' });
+      page = { id: 'waves', arg: '' };
+      break;
     case 'launch':
       s.start = true;
       return;
